@@ -377,6 +377,10 @@ export class IncidentsService {
       throw new ForbiddenException("You cannot acknowledge this incident");
     }
 
+    if (incident.status === INCIDENT_STATUS.ACKNOWLEDGED) {
+      return incident;
+    }
+
     const acknowledgedAt = new Date();
     const result = await this.prisma.incident.updateMany({
       where: {
@@ -394,6 +398,12 @@ export class IncidentsService {
     });
 
     if (result.count === 0) {
+      const current = await this.prisma.incident.findUnique({
+        where: { id: incidentId },
+      });
+      if (current?.status === INCIDENT_STATUS.ACKNOWLEDGED) {
+        return current;
+      }
       throw new ConflictException("Incident is no longer open");
     }
 
