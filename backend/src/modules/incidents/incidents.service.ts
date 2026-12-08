@@ -417,6 +417,10 @@ export class IncidentsService {
       throw new ForbiddenException("You cannot resolve this incident");
     }
 
+    if (incident.status === INCIDENT_STATUS.RESOLVED) {
+      return incident;
+    }
+
     if (incident.status !== INCIDENT_STATUS.ACKNOWLEDGED) {
       throw new ConflictException("Incident must be acknowledged first");
     }
@@ -439,6 +443,12 @@ export class IncidentsService {
     });
 
     if (result.count === 0) {
+      const current = await this.prisma.incident.findUnique({
+        where: { id: incidentId },
+      });
+      if (current?.status === INCIDENT_STATUS.RESOLVED) {
+        return current;
+      }
       throw new ConflictException("Incident is no longer acknowledged");
     }
 
