@@ -1,188 +1,57 @@
 # Incident Lifecycle Manager
 
-**A self-hosted incident response platform: from the moment a monitor fires to the moment an engineer resolves it, with every step routed, escalated and measured.**
+[Demo](#demo) · [Quick start](#quick-start) · [Usage](#usage) · [Operations](#operations) · [Contributing](#contributing)
 
-![React 19](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
-![NestJS 11](https://img.shields.io/badge/NestJS_11-E0234E?logo=nestjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL_18-4169E1?logo=postgresql&logoColor=white)
-![Prisma 7](https://img.shields.io/badge/Prisma_7-2D3748?logo=prisma&logoColor=white)
-![Docker Compose](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
-![Vault](https://img.shields.io/badge/HashiCorp_Vault-FFD814?logo=vault&logoColor=black)
-![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white)
-![Grafana](https://img.shields.io/badge/Grafana-F46800?logo=grafana&logoColor=white)
+## Description
 
-[Features](#features) · [Engineering highlights](#engineering-highlights) · [Architecture](#architecture) · [Quick start](#quick-start) · [Team](#team)
+A self hosted incident response platform. It covers the whole path from the moment a monitor fires to the moment an engineer resolves the incident, with every step routed, escalated and measured. A single `docker compose up` brings up the whole stack.
 
-**[Watch the interactive 3D presentation](https://ilm-presentation.vercel.app)**: the alert's journey through the system, told by the four engineers who built it.
+## Demo
 
-![Tour of the app: overview dashboard, incidents, incident timeline, team on-call, delivery log and integrations](docs/screenshots/overview.gif)
+The video follows one alert from a monitor at 3 AM, shows the app, the architecture and the hard parts, and ends with the team.
 
----
+https://github.com/user-attachments/assets/4c40a6e4-d35a-4261-a148-3932a61d7d35
 
-## The problem
+## Motivation
 
-When production breaks, on-call teams lose time in predictable ways. Alerts go unseen. The same alert fires fifty times and gets handled twice. The person paged is on holiday. And afterwards, nobody can say how long the outage lasted or how fast the team responded.
-
-## The solution
+When production breaks, on call teams lose time in ways that repeat. An alert goes unseen. The same alert fires fifty times and gets handled twice. The person who was paged is on holiday.
 
 Incident Lifecycle Manager puts the whole path in one system:
 
-1. **An alert arrives** from a monitoring tool such as Prometheus.
+1. **An alert arrives** from a tool such as Prometheus.
 2. **Duplicates collapse** into a single incident, so there is one thing to work on.
-3. **It reaches the right person**: whoever is on call right now, skipping anyone on leave.
-4. **Nobody answers? It escalates** automatically, up the on-call chain to the team owner.
-5. **Everyone sees it live**, and response metrics (time to acknowledge and time to resolve) are recorded as it happens.
+3. **It reaches the right person**, whoever is on call right now, skipping anyone on leave.
+4. **Nobody answers, so it escalates** up the on call chain to the team owner.
+5. **Everyone sees it live**, with time to acknowledge and time to resolve recorded as it happens.
 
-It ships as a single `docker compose up`, with a web application firewall, centralised secrets, monitoring dashboards and automated backups included.
+## Tech stack
 
----
-
-## Features
-
-### 🚨 Incident response
-
-| Feature                  | What it does                                                                                                                                                                                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Alert ingestion**      | Monitoring tools post alerts with a per-account API key. Pluggable provider adapters normalise each payload (the Prometheus Alertmanager webhook format is included), and every alert is kept with its raw payload in a paginated **delivery log**. |
-| **Smart deduplication**  | Repeat alerts for the same problem attach to the open incident instead of creating new ones, even when dozens arrive in the same second.                                                                                                            |
-| **Automatic routing**    | New incidents are assigned to the team's current on-call engineer.                                                                                                                                                                                  |
-| **Automatic escalation** | Unacknowledged incidents move from the primary on-call to the secondary, then to the team owner, on a timeout each team configures.                                                                                                                 |
-| **Incident workspace**   | Status tabs, filters, cursor pagination, and a detail view with a full timeline, notes, reassignment, acknowledge and resolve.                                                                                                                      |
-| **Response metrics**     | MTTA and MTTR are captured at the moment of each transition and charted on the Overview dashboard.                                                                                                                                                  |
-| **Real-time updates**    | Every change appears on every connected screen instantly, without a refresh.                                                                                                                                                                        |
-
-### 👥 Teams & on-call
-
-| Feature                    | What it does                                                                                                                        |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Team management**        | Create teams, declare the services they own, and set the rotation length and escalation timeout.                                    |
-| **On-call rotation**       | Shifts rotate automatically on each team's schedule. Engineers see their current shift and the upcoming ones.                       |
-| **Leave-aware scheduling** | Engineers request time off and owners approve or reject it. Approved leave is skipped automatically, so nobody is paged on holiday. |
-| **Invitations**            | Owners invite engineers by secure link, and new users join straight into the right team.                                            |
-| **Import / export**        | Team data moves in and out as JSON or CSV, with validated uploads.                                                                  |
-| **Sort & paginate**        | Server-side sorting and pagination across teams, members and leave requests, with name search on teams.                             |
-
-### 🔐 Security
-
-| Feature                      | What it does                                                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Authentication**           | Email/password or **Google sign-in** (OAuth 2.0), with short-lived JWTs and refresh tokens in HTTP-only cookies.                                                   |
-| **Role-based access**        | `SRE` (team owners) and `ENGINEER` roles, enforced by a global guard, plus per-resource ownership checks.                                                          |
-| **Web application firewall** | ModSecurity with the OWASP Core Rule Set, in blocking mode, terminating HTTPS in front of the whole stack. The app, API and Grafana are reachable only through it. |
-| **Secrets management**       | HashiCorp Vault is the single source of truth. Each service gets its own token, scoped to only the secrets it needs, and no plaintext secret is written to disk.   |
-| **Hashed API keys**          | Ingestion keys are shown once, stored only as SHA-256 hashes, expire, and can be disabled, re-enabled or deleted at any time.                                      |
-
-### 📈 Reliability & observability
-
-| Feature                | What it does                                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Monitoring**         | Prometheus metrics for HTTP latency and the database, with Grafana dashboards and alert rules provisioned as code.                                |
-| **Status page**        | A public `/status` page that polls the health-check endpoint every 30 seconds.                                                                    |
-| **Backups & recovery** | Nightly database backups that can't leave a half-written file, a scripted restore, and a [recovery runbook](infra/database/DISASTER_RECOVERY.md). |
-| **Fail-fast config**   | Backend and frontend validate their configuration at startup and refuse to run with a missing or malformed value.                                 |
-
-### 🎨 User experience
-
-| Feature                   | What it does                                                                                                          |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Design system**         | 30 reusable UI components with a shared colour palette defined as CSS custom properties, and a consistent type scale. |
-| **Landing & legal pages** | Public landing page with FAQ, Privacy Policy and Terms of Service.                                                    |
-
----
-
-## Engineering highlights
-
-The hard part of an incident tool is not the screens. It is staying correct when many things happen at once.
-
-### One incident per problem, even under a burst
-
-Monitoring tools often send the same alert several times within a second. A read-then-insert would let two concurrent requests both see "no open incident" and both create one.
-
-The decision is pushed into PostgreSQL instead. Each alert gets a fingerprint, a SHA-256 hash of its normalised provider, service and title. Each incident has an `openFingerprint` column with a unique index on `(teamId, openFingerprint)`, and creation is an `upsert` on that index. Resolving an incident sets `openFingerprint` to `NULL`. PostgreSQL leaves NULLs out of uniqueness checks, so a team can have any number of _resolved_ incidents with the same fingerprint, but at most one _open_ one.
-
-→ [`incidents.service.ts`](backend/src/modules/incidents/incidents.service.ts), [`incident-fingerprint.ts`](backend/src/modules/incidents/utils/incident-fingerprint.ts)
-
-### Transitions that can't overwrite each other
-
-The escalation job might reassign an incident at the same moment its engineer clicks _Acknowledge_. Every transition is a conditional `updateMany` whose `where` clause includes the expected current status, and the expected assignee where it matters. The returned row count says whether this write won. A user who loses the race gets `409 Conflict`, and the job skips that incident. This stays correct with several backend instances running the same job. The same pattern protects leave approvals from double-clicks.
-
-### On-call rotation without drift
-
-The first version recorded `now` as the last rotation time. Because the scheduler runs every minute, every handover landed a little late, and the error compounded until shifts were off by hours. The fix records each handover at its _scheduled_ time (previous handover + rotation period), so the schedule stays anchored to its start date. The rotation write is also conditional on the previously read state, so a team advances exactly once per period, however many instances run.
-
-→ [`on-call.service.ts`](backend/src/modules/on-call/on-call.service.ts)
-
-### Live updates that leak nothing
-
-All incident changes flow through one RxJS `Subject`. When a client opens the Server-Sent Events stream, the server resolves that user's teams once and filters the shared stream down to incidents they can see. Only the incident **id** is sent. The client invalidates its TanStack Query cache and refetches through the normal API, so the regular access rules decide what the user sees. SSE was chosen over WebSockets because traffic flows one way, and as a plain `GET` it reuses the existing JWT guard, cookies and CORS.
-
-→ [`useIncidentEvents.ts`](frontend/src/features/incidents/hooks/useIncidentEvents.ts)
-
-### Secrets never touch disk
-
-Vault bootstraps itself on first boot: it initialises, unseals, loads secrets into KV v2, then writes **one policy and one token per service**, each scoped to a single path. Six services (backend, Postgres, Grafana, metrics exporter, migration job, backup job) fetch their credentials at startup straight into memory. Images that ship no HTTP client get a thin entrypoint wrapper that calls Vault, then hands off to the stock entrypoint.
-
-→ [`load-secrets.ts`](backend/src/vault/load-secrets.ts), [`vault-fetch.sh`](infra/vault/vault-fetch.sh), [`init.sh`](infra/vault/init.sh)
-
-### A WAF that blocks, without breaking the app
-
-The OWASP rule set flagged some of the app's own legitimate requests (`PUT`, `PATCH`, `DELETE`). Switching to detection-only would have hidden the problem, so the engine stays in blocking mode and the configuration was relaxed only where the application needed it.
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    M[Monitoring tool] -->|alert + API key| W[WAF<br/>ModSecurity + HTTPS]
-    U[Browser] --> W
-    W --> F[Frontend<br/>React]
-    W --> B[Backend<br/>NestJS]
-    W -->|"live events (SSE)"| U
-    B --> P[(PostgreSQL)]
-    B -. secrets .-> V[Vault]
-    PR[Prometheus] -->|scrape| B
-    G[Grafana] --> PR
-    BK[Backup job] --> P
-```
-
-The backend is a **modular monolith**. It started as microservices and was consolidated once it was clear the domain didn't justify the operational cost of separate services. Module boundaries match four PostgreSQL schemas:
-
-| Domain       | Schema         | Modules                                         |
-| ------------ | -------------- | ----------------------------------------------- |
-| Identity     | `auth`         | auth (password + Google), users, invitations    |
-| Organization | `organization` | teams, members, leave, on-call                  |
-| Incidents    | `incident`     | incidents, correlation, escalation, live events |
-| Ingestion    | `ingestion`    | API keys, alerts, provider adapters             |
-
-[![Database schema](./docs/db-diagram.png)](https://dbdiagram.io/d/6af3602b04c7e97b1d24f9ec)
-
-_Simplified view, with audit columns and indexes omitted. [Open the full interactive diagram →](https://dbdiagram.io/d/6af3602b04c7e97b1d24f9ec)_
-
-PostgreSQL features chosen on purpose: `timestamptz` (UTC) so MTTA/MTTR arithmetic is timezone-safe, `text[]` for a team's services, `jsonb` for raw provider payloads, partial uniqueness via NULLs for deduplication, and native schemas to isolate domains in one database.
-
-### Tech stack
-
-| Layer          | Technology                                                                                                       |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Frontend       | React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Router, Recharts, Zod                 |
-| Backend        | NestJS 11, Passport (JWT + Google OAuth 2.0), RxJS, class-validator, Joi, `@nestjs/schedule`, `@nestjs/terminus` |
-| Data           | PostgreSQL 18, Prisma 7                                                                                          |
-| Infrastructure | Docker Compose, nginx + ModSecurity (OWASP CRS), HashiCorp Vault, Prometheus, Grafana, postgres_exporter         |
-| Quality        | Jest (~190 unit tests), ESLint, Prettier, Conventional Commits (commitlint + Husky), GitHub Actions CI           |
-
----
+| Layer          | Technology |
+| -------------- | ---------- |
+| Frontend       | ![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white) ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-000000?logo=shadcnui&logoColor=white) ![TanStack Query](https://img.shields.io/badge/TanStack_Query-FF4154?logo=reactquery&logoColor=white) ![React Router](https://img.shields.io/badge/React_Router-CA4245?logo=reactrouter&logoColor=white) ![Recharts](https://img.shields.io/badge/Recharts-22B5BF?logoColor=white) ![Zod](https://img.shields.io/badge/Zod-3E67B1?logoColor=white) |
+| Backend        | ![NestJS](https://img.shields.io/badge/NestJS_11-E0234E?logo=nestjs&logoColor=white) ![Passport](https://img.shields.io/badge/Passport-34E27A?logo=passport&logoColor=black) ![JWT](https://img.shields.io/badge/JWT-000000?logo=jsonwebtokens&logoColor=white) ![Google OAuth](https://img.shields.io/badge/Google_OAuth_2.0-4285F4?logo=google&logoColor=white) ![RxJS](https://img.shields.io/badge/RxJS-B7178C?logo=reactivex&logoColor=white) ![Joi](https://img.shields.io/badge/Joi-4B32C3?logoColor=white) |
+| Data           | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_18-4169E1?logo=postgresql&logoColor=white) ![Prisma](https://img.shields.io/badge/Prisma_7-2D3748?logo=prisma&logoColor=white) |
+| Infrastructure | ![Docker Compose](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white) ![nginx](https://img.shields.io/badge/nginx-009639?logo=nginx&logoColor=white) ![ModSecurity](https://img.shields.io/badge/ModSecurity-EF3B2D?logoColor=white) ![OWASP CRS](https://img.shields.io/badge/OWASP_CRS-000000?logo=owasp&logoColor=white) ![Vault](https://img.shields.io/badge/HashiCorp_Vault-FFD814?logo=vault&logoColor=black) ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-F46800?logo=grafana&logoColor=white) |
+| Quality        | ![Jest](https://img.shields.io/badge/Jest-C21325?logo=jest&logoColor=white) ![ESLint](https://img.shields.io/badge/ESLint-4B32C3?logo=eslint&logoColor=white) ![Prettier](https://img.shields.io/badge/Prettier-F7B93E?logo=prettier&logoColor=black) ![commitlint](https://img.shields.io/badge/commitlint-000000?logo=commitlint&logoColor=white) ![Husky](https://img.shields.io/badge/Husky-000000?logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white) |
 
 ## Quick start
 
 ### Prerequisites
 
-- Docker with **Compose v2** (`docker compose version`)
-- Free host ports: **8443, 8080, 8200**
-- Node.js 22+ (only to run the tests outside Docker)
+- Docker with Compose v2, checked with `docker compose version`.
+- Free host ports 8443, 8080 and 8200.
+- Node.js 22 or newer, only if you want to run the tests outside Docker.
 
-### 1. Configure
+### 1. Clone
+
+```bash
+git clone https://github.com/yahrour/incident-lifecycle-manager.git
+cd incident-lifecycle-manager
+```
+
+### 2. Configure
+
+Three env files hold the configuration. Copy the examples, then fill them in:
 
 ```bash
 cp infra/vault/.env.example infra/vault/.env
@@ -190,75 +59,81 @@ cp backend/.env.example     backend/.env
 cp frontend/.env.example    frontend/.env
 ```
 
-Then fill them in. These values work for a local run:
+`infra/vault/.env` holds the secrets, loaded into Vault on first boot:
 
-**`infra/vault/.env`** holds the secrets, which are loaded into Vault on first boot:
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
+- `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`
+- `JWT_SECRET`, `JWT_REFRESH_SECRET`
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
-```dotenv
-POSTGRES_USER=incident
-POSTGRES_PASSWORD=change-me
-POSTGRES_DB=incident
-GRAFANA_ADMIN_USER=admin
-GRAFANA_ADMIN_PASSWORD=change-me
-JWT_SECRET=<long random string>          # e.g. openssl rand -hex 32
-JWT_REFRESH_SECRET=<another random string>
-GOOGLE_CLIENT_ID=<see below>
-GOOGLE_CLIENT_SECRET=<see below>
-```
+> **Google sign in:** both Google values are needed for the backend to start.
+>
+> - For real login, create an OAuth client in Google Cloud Console with the redirect URI `https://localhost:8443/api/v1/auth/google/callback`.
+> - To skip it, any non empty placeholder works, and email login still runs.
 
-> **Google sign-in:** both Google values are required for the backend to start. For real Google login, create an OAuth client in Google Cloud Console with redirect URI `https://localhost:8443/api/v1/auth/google/callback`. To skip Google, any non-empty placeholder lets the app start, and email/password login still works.
-
-**`backend/.env`** holds non-secret config, validated at startup:
+`backend/.env` holds config that is not secret, validated when the service starts:
 
 ```dotenv
 TZ=UTC                       # must be exactly UTC
-NODE_ENV=production          # Secure cookies, terse 400 errors; use development for detailed validation messages
+NODE_ENV=production          # use development for detailed errors
 PORT=3000
 VAULT_ADDR=http://vault:8200
-FRONTEND_URL=https://localhost:8443          # also the CORS origin
+FRONTEND_URL=https://localhost:8443
 GOOGLE_CALLBACK_URL=https://localhost:8443/api/v1/auth/google/callback
 IMPORT_MAX_FILE_BYTES=1048576
-# Optional: JWT_ACCESS_TOKEN_TTL=3600, JWT_REFRESH_TOKEN_TTL=604800 (seconds)
 ```
 
-**`frontend/.env`** is inlined at build time, so rebuild after any change:
+`frontend/.env` is inlined at build time, so rebuild after any change:
 
 ```dotenv
 VITE_API_URL=https://localhost:8443/api/v1
 VITE_IMPORT_MAX_FILE_BYTES=1048576           # must match the backend
 ```
 
-### 2. Start
+### 3. Start
 
 ```bash
 docker compose up --build
 ```
 
-First boot takes a few minutes. Healthchecks enforce the order: Vault → Postgres → schema migration → backend → frontend → WAF.
+First boot takes a few minutes. Healthchecks keep the order strict: Vault, then Postgres, then the migration, then the backend, then the frontend, then the WAF.
 
-### 3. Load demo data (optional)
+### 4. Load demo data (optional)
 
 ```bash
 docker compose exec backend npx prisma generate
 docker compose exec backend npm run db:seed
 ```
 
-This adds 10 teams, 54 users and about 120 incidents from the last 30 days, with metrics, alerts, notes and leave. It is deterministic and safe to re-run. Log in with password `Password123!`:
+This adds 10 teams, 54 users and around 120 incidents from the last 30 days. It is deterministic and safe to run again. Log in with the password `Password123!`:
 
-- `sre@example.com`: owner of the _frontend_, _data_ and _payments_ teams
-- `engineer@example.com`: an engineer currently on call
+- `sre@example.com`, owner of the frontend, data and payments teams
+- `engineer@example.com`, an engineer who is on call
 
-### 4. Open
+### 5. Open
 
-| URL                               | What                                                                 |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `https://localhost:8443`          | The app (self-signed certificate; accept the browser warning)        |
-| `https://localhost:8443/status`   | Public status page                                                   |
-| `https://localhost:8443/grafana/` | Grafana; log in with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` |
+| URL                               | What                                                           |
+| --------------------------------- | -------------------------------------------------------------- |
+| `https://localhost:8443`          | The app, with a self signed certificate, so accept the warning |
+| `https://localhost:8443/status`   | Public status page                                             |
+| `https://localhost:8443/grafana/` | Grafana                                                        |
 
-### 5. Fire an alert
+For Grafana, log in with the `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` from `infra/vault/.env`.
 
-Log in as `sre@example.com`, create an API key on the **Integrations** page, then send an alert for a service one of your teams owns:
+### 6. Stop
+
+```bash
+docker compose down      # keep your data
+docker compose down -v   # also wipe the database and Vault state
+```
+
+## Usage
+
+### Fire an alert
+
+1. Log in as `sre@example.com`.
+2. Create an API key on the **Integrations** page.
+3. Send an alert for a service one of your teams owns:
 
 ```bash
 curl -k https://localhost:8443/api/v1/ingestion/alerts/prometheus \
@@ -267,21 +142,11 @@ curl -k https://localhost:8443/api/v1/ingestion/alerts/prometheus \
   -d '{"alerts":[{"status":"firing","labels":{"alertname":"HighErrorRate","service":"frontend-app","severity":"critical"},"annotations":{"summary":"5xx rate above 5%"}}]}'
 ```
 
-Expected response (`201`, abbreviated):
+What you should see:
 
-```json
-{
-  "provider": "prometheus",
-  "title": "HighErrorRate",
-  "serviceName": "frontend-app",
-  "severity": "critical",
-  "id": "…",
-  "receivedAt": "…",
-  "incidentId": "…"
-}
-```
-
-Send it again and you get the **same `incidentId`**: the alert was deduplicated. Leave the incident unacknowledged: the frontend team's escalation timeout is 5 minutes, after which the Incidents page shows it handed to the secondary on-call. If `incidentId` is `null`, no team owned by this API key's account lists that service.
+- Send it again and you get the same `incidentId`, because the alert was deduplicated.
+- Leave it unacknowledged and the frontend team escalates it to the secondary on call after five minutes.
+- If `incidentId` comes back as `null`, no team owned by this API key lists that service.
 
 ### Tests
 
@@ -289,77 +154,22 @@ Send it again and you get the **same `incidentId`**: the alert was deduplicated.
 cd backend && npm ci && npx prisma generate && TZ=UTC npm test
 ```
 
-### Stop
-
-```bash
-docker compose down      # keep data
-docker compose down -v   # also wipe the database and Vault state
-```
-
----
-
 ## Operations
 
-| Service                 | Host port                  | Notes                                                     |
-| ----------------------- | -------------------------- | --------------------------------------------------------- |
-| WAF (app, API, Grafana) | 8443 (HTTPS), 8080 → HTTPS | The single entry point for users and monitoring tools     |
-| Vault                   | 8200                       | Unseal key and root token live in the `vault_init` volume |
+- The WAF on port 8443 is the one entry point for the app, the API and Grafana.
+- Vault on port 8200 keeps the unseal key and root token in the `vault_init` volume.
+- PostgreSQL, the backend, the frontend, Prometheus and Grafana are only reachable inside the Docker network.
+- `pg_dump` runs every night at 00:00 UTC into `./backups` on the host, and the [recovery runbook](infra/database/DISASTER_RECOVERY.md) covers restore.
+- `/api/metrics` is scraped by Prometheus, and the dashboards are provisioned from `infra/monitoring/grafana/`.
 
-PostgreSQL, the backend, the frontend, Prometheus and Grafana are reachable only on the internal Docker network.
+## Contributing
 
-- **Backups:** `pg_dump` every night at 00:00 UTC into `./backups` on the host. Restore with the [disaster recovery runbook](infra/database/DISASTER_RECOVERY.md).
-- **Metrics:** `/api/metrics` is scraped by Prometheus with `postgres_exporter`. Dashboards and alert rules are provisioned from `infra/monitoring/grafana/`.
+1. Branch off `main` and keep your commits in Conventional Commits style, which commitlint and Husky enforce.
+2. Keep lint and formatting clean with ESLint and Prettier.
+3. Run the tests before opening a pull request:
 
----
+```bash
+cd backend && npm ci && npx prisma generate && TZ=UTC npm test
+```
 
-## Team
-
-Built by four engineers in 3-day sprints, with code review on every pull request and CI running the test suite.
-
-### Youssef Ahrour
-
-[GitHub](https://github.com/yahrour) · [LinkedIn](https://www.linkedin.com/in/youssef-ahrour)
-
-**Tech Lead & Architect · Full-stack**
-
-- Led the move from microservices to a **modular monolith**, and aligned code modules with database schemas across four domains.
-- Built the **organization domain**, the largest share of the codebase: teams, members, leave requests with overlap detection, and team import/export in JSON/CSV.
-- Designed the **on-call rotation engine**: drift-free scheduling, leave-aware coverage and a shift forecast.
-- Fixed a **race condition** in leave approvals with conditional writes.
-- Built the health endpoint, status page, **backup and disaster-recovery** tooling, and the frontend foundation (Vite, Tailwind, data layer, layout, theme).
-- Set the repository workflow: branch rules, lint and commit conventions.
-
-### Ayoub Aitabderrahmane
-
-[GitHub](https://github.com/ayouz0) · [LinkedIn](https://www.linkedin.com/in/aaitabde/)
-
-**Backend & Frontend Engineer · Incident engine**
-
-- Built the **incident lifecycle**: a race-safe state machine (open → acknowledged → resolved) with `409 Conflict` on lost races.
-- Designed **alert correlation**: fingerprint-based deduplication enforced by a database unique index, safe under concurrent bursts.
-- Built **automatic escalation**: a scheduled job that walks primary → secondary → owner.
-- Built **real-time updates** over Server-Sent Events, filtered per user and leaking only ids.
-- Captured MTTA/MTTR at transition time, and built the Incidents, Incident detail and Overview pages.
-
-### Abderrahmane Sebban
-
-[GitHub](https://github.com/abdo-sebban) · [LinkedIn](https://www.linkedin.com/in/abderrahman-sebban)
-
-**Full-stack & Security Engineer · Ingestion**
-
-- Built **alert ingestion** end to end: hashed, expiring API keys; provider adapters; raw-payload storage; and the hand-off to incident creation.
-- Built the **Integrations** and **Delivery Log** pages.
-- Deployed the **ModSecurity WAF** with the OWASP Core Rule Set and HTTPS termination, and tuned it in blocking mode rather than disabling rules.
-- Integrated **HashiCorp Vault**: automated init and unseal, per-service policies and tokens, and startup secret fetching for six services.
-
-### Soufiane Ait Naceur
-
-[GitHub](https://github.com/fiansoo) · [LinkedIn](https://www.linkedin.com/in/sofianeaitnaceur)
-
-**Project Manager · Backend & Frontend Engineer**
-
-- Ran planning in 3-day sprints, organised meetings and kept work unblocked across the team.
-- Built **authentication**: sign-up/sign-in, refresh tokens in HTTP-only cookies, and a frontend that retries transparently after refresh.
-- Integrated **Google OAuth 2.0**, with account linking and the same token flow as password login.
-- Built **invite-based onboarding**, which registers new engineers straight into the right team.
-- Set up **Prometheus and Grafana**: HTTP and database metrics, dashboards and alert rules provisioned as code.
+4. Open a pull request. CI runs the tests and a review is required before merge.
