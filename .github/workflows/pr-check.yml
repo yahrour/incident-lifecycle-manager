@@ -41,7 +41,7 @@ jobs:
       - name: Run Tests
         run: npm test
         env:
-        TZ: UTC
+          TZ: UTC
 
   notify:
     name: Notify Discord
