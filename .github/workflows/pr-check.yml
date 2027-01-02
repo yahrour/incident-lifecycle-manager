@@ -47,6 +47,7 @@ jobs:
     name: Notify Discord
     needs: test
     if: always()
+    continue-on-error: true
     runs-on: ubuntu-latest
 
     steps:
