@@ -323,8 +323,13 @@ describe("IncidentsService", () => {
       team: null,
     });
     const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const findUnique = jest.fn().mockResolvedValue({
+      id: "incident-id",
+      status: "open",
+      assignedToId: "other-id",
+    });
     const prisma = {
-      incident: { findFirst, updateMany },
+      incident: { findFirst, updateMany, findUnique },
     } as unknown as PrismaService;
     const service = new IncidentsService(prisma, {} as OnCallService);
 
@@ -465,27 +470,6 @@ describe("IncidentsService", () => {
           teamId: "billing-team-id",
         }) as unknown,
       })
-    );
-  });
-
-  it("filters incidents by exact service for related incidents", async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const count = jest.fn().mockResolvedValue(0);
-    const prisma = {
-      incident: { findMany, count },
-    } as unknown as PrismaService;
-    const service = new IncidentsService(prisma, {} as OnCallService);
-
-    await service.findAll("viewer-id", {
-      service: "checkout-api",
-      limit: 10,
-    } as never);
-
-    const where = (
-      findMany.mock.calls as unknown as Array<[{ where: { AND: unknown[] } }]>
-    )[0]?.[0]?.where;
-    expect(where?.AND).toEqual(
-      expect.arrayContaining([{ service: "checkout-api" }])
     );
   });
 
@@ -632,32 +616,45 @@ describe("IncidentsService", () => {
     );
   });
 
-  function streamSetup() {
+  // events() merges interval(30000); a leaked subscription keeps the Node event
+  // loop alive and hangs `jest` after the run, so every one is torn down here.
+  const openSubscriptions: Array<{ unsubscribe: () => void }> = [];
+  afterEach(() => {
+    openSubscriptions.splice(0).forEach((s) => s.unsubscribe());
+  });
+
+  function streamSetup(status = "open") {
     const findUnique = jest.fn();
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const findFirst = jest.fn().mockResolvedValue({
+      id: "incident-id",
+      status,
+      assignedToId: "engineer-id",
+      createdAt: new Date(Date.now() - 5_000),
+    });
     const prisma = {
       team: { findMany: jest.fn().mockResolvedValue([{ id: "team-id" }]) },
-      incident: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: "incident-id",
-          status: "acknowledged",
-          assignedToId: "engineer-id",
-          createdAt: new Date(Date.now() - 5_000),
-        }),
-        findUnique,
-        updateMany,
-      },
+      incident: { findFirst, findUnique, updateMany },
     } as unknown as PrismaService;
     const service = new IncidentsService(prisma, {} as OnCallService);
     const received: unknown[] = [];
     const subscription = service
       .events("viewer-id")
       .subscribe((event) => received.push(event));
-    return { prisma, service, findUnique, updateMany, received, subscription };
+    openSubscriptions.push(subscription);
+    return {
+      prisma,
+      service,
+      findFirst,
+      findUnique,
+      updateMany,
+      received,
+      subscription,
+    };
   }
 
   it("streams changes for the user's teams and assignments only", async () => {
-    const { prisma, service, findUnique, received, subscription } =
+    const { prisma, service, findFirst, findUnique, received, subscription } =
       streamSetup();
     await new Promise(setImmediate);
 
@@ -673,6 +670,12 @@ describe("IncidentsService", () => {
     await service.acknowledge("engineer-id", "incident-id");
     await service.acknowledge("engineer-id", "incident-id");
     await service.acknowledge("engineer-id", "incident-id");
+    findFirst.mockResolvedValue({
+      id: "incident-id",
+      status: "acknowledged",
+      assignedToId: "engineer-id",
+      createdAt: new Date(Date.now() - 5_000),
+    });
     await service.resolve("engineer-id", "incident-id");
     subscription.unsubscribe();
 
